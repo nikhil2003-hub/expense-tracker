@@ -1,73 +1,72 @@
-/**
- * ExpenseItem Component
- * Displays a single expense as a card with edit/delete actions
- */
-import React from 'react';
 import { format } from 'date-fns';
-import { Edit, Trash2, CreditCard, Banknote, Landmark, Building2, ShoppingBag, HeartPulse, Zap, Utensils, Car, MoreHorizontal } from 'lucide-react';
+import {
+  Banknote,
+  Building2,
+  Car,
+  CreditCard,
+  Edit,
+  HeartPulse,
+  Landmark,
+  MoreHorizontal,
+  ShoppingBag,
+  Trash2,
+  Utensils,
+  Zap,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { CATEGORY_COLORS } from '../utils/constants';
+import type { Category, PaymentMethod } from '../utils/constants';
+import type { Expense } from '../types';
 
-/**
- * Get category icon component
- * @param {string} category - Category name
- * @returns {React.ReactNode} Icon component
- */
-const getCategoryIcon = (category) => {
-  const icons = {
-    Food: Utensils,
-    Transport: Car,
-    Housing: Building2,
-    Entertainment: ShoppingBag,
-    Utilities: Zap,
-    Healthcare: HeartPulse,
-    Shopping: ShoppingBag,
-    Other: MoreHorizontal,
-  };
-  const Icon = icons[category] || MoreHorizontal;
-  return <Icon className="w-5 h-5" />;
+interface ExpenseItemProps {
+  expense: Expense;
+  onEdit: (expense: Expense) => void;
+  onDelete: (id: string) => void;
+  isDeleting?: boolean;
+}
+
+const categoryIcons: Record<Category, LucideIcon> = {
+  Food: Utensils,
+  Transport: Car,
+  Housing: Building2,
+  Entertainment: ShoppingBag,
+  Utilities: Zap,
+  Healthcare: HeartPulse,
+  Shopping: ShoppingBag,
+  Other: MoreHorizontal,
 };
 
-/**
- * Get payment method icon component
- * @param {string} method - Payment method name
- * @returns {React.ReactNode} Icon component
- */
-const getPaymentMethodIcon = (method) => {
-  const icons = {
-    'Cash': Banknote,
-    'Credit Card': CreditCard,
-    'Debit Card': CreditCard,
-    'Bank Transfer': Landmark,
-    'Other': MoreHorizontal,
-  };
-  const Icon = icons[method] || MoreHorizontal;
-  return <Icon className="w-4 h-4" />;
+const paymentMethodIcons: Record<PaymentMethod, LucideIcon> = {
+  Cash: Banknote,
+  'Credit Card': CreditCard,
+  'Debit Card': CreditCard,
+  'Bank Transfer': Landmark,
+  Other: MoreHorizontal,
 };
 
-const ExpenseItem = ({ expense, onEdit, onDelete, isDeleting }) => {
-  const categoryColor = CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Other;
+const ExpenseItem = ({ expense, onEdit, onDelete, isDeleting = false }: ExpenseItemProps) => {
+  const categoryColor = CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Other || '#6b7280';
   const formattedDate = expense.date ? format(new Date(expense.date), 'MMM d, yyyy') : 'Unknown date';
-  const formattedAmount = expense.amount?.toFixed(2) || '0.00';
+  const CategoryIcon = categoryIcons[expense.category];
+  const PaymentIcon = paymentMethodIcons[expense.paymentMethod];
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 p-4 hover:shadow-md transition-shadow duration-200 group">
       <div className="flex items-start gap-4">
-        {/* Category Icon */}
         <div
           className="flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center"
           style={{ backgroundColor: `${categoryColor}15` }}
         >
-          <getCategoryIcon category={expense.category} className="w-6 h-6" style={{ color: categoryColor }} />
+          <CategoryIcon className="w-6 h-6" style={{ color: categoryColor }} />
         </div>
 
-        {/* Expense Details */}
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
               <h3 className="font-semibold text-gray-900 truncate">{expense.title}</h3>
               <div className="flex items-center gap-2 mt-1 text-sm text-gray-500">
                 <span className="flex items-center gap-1">
-                  <getPaymentMethodIcon method={expense.paymentMethod} style={{ color: '#9ca3af' }} />
+                  <PaymentIcon className="w-4 h-4" style={{ color: '#9ca3af' }} />
                   {expense.paymentMethod}
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1">
@@ -82,18 +81,16 @@ const ExpenseItem = ({ expense, onEdit, onDelete, isDeleting }) => {
               </div>
             </div>
             <div className="text-right flex-shrink-0">
-              <p className="font-bold text-lg text-gray-900">${formattedAmount}</p>
+              <p className="font-bold text-lg text-gray-900">${expense.amount.toFixed(2)}</p>
               <p className="text-xs text-gray-500">{formattedDate}</p>
             </div>
           </div>
 
-          {/* Notes */}
           {expense.notes && (
             <p className="mt-3 text-sm text-gray-600 line-clamp-2">{expense.notes}</p>
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex flex-col items-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             onClick={() => onEdit(expense)}

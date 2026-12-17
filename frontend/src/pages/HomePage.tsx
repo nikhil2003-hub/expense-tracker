@@ -2,52 +2,67 @@
  * HomePage Component
  * Main dashboard with stats cards, charts, category summary, and expense list
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, TrendingUp, Calendar, CreditCard, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Plus, TrendingUp, Calendar, CreditCard, AlertCircle } from 'lucide-react';
 import expenseService from '../services/expenseService';
 import BudgetChart from '../components/BudgetChart';
 import CategorySummary from '../components/CategorySummary';
 import ExpenseList from '../components/ExpenseList';
 import ExpenseForm from '../components/ExpenseForm';
-import { format } from 'date-fns';
-import { CATEGORIES } from '../utils/constants';
+import BudgetAlerts from '../components/BudgetAlerts';
+import budgetService from '../services/budgetService';
+import type { Category } from '../utils/constants';
+import type {
+  Budget,
+  Expense,
+  ExpenseFilters,
+  ExpenseInput,
+  ExpenseSortField,
+  ExpenseStats,
+  SortOrder,
+  CategorySpending,
+} from '../types';
+import { getErrorMessage } from '../types';
 
 const HomePage = () => {
   // State
-  const [expenses, setExpenses] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [categories, setCategories] = useState([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [stats, setStats] = useState<ExpenseStats | null>(null);
+  const [categories, setCategories] = useState<CategorySpending[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState(null);
-  const [filters, setFilters] = useState({
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [filters, setFilters] = useState<ExpenseFilters>({
     category: '',
     paymentMethod: '',
     startDate: '',
     endDate: '',
   });
-  const [sortBy, setSortBy] = useState('date');
-  const [sortOrder, setSortOrder] = useState('desc');
+  const [sortBy, setSortBy] = useState<ExpenseSortField>('date');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
   /**
    * Fetch all data
    */
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (): Promise<void> => {
     try {
       setError(null);
-      const [expensesData, statsData, categoriesData] = await Promise.all([
+      const [expensesData, statsData, categoriesData, budgetsData] = await Promise.all([
         expenseService.getAll(filters),
         expenseService.getStats(filters),
         expenseService.getCategories(filters),
+        budgetService.getAll(),
       ]);
       setExpenses(expensesData);
       setStats(statsData);
       setCategories(categoriesData);
-    } catch (err) {
-      setError(err.message || 'Failed to load data');
+      setBudgets(budgetsData);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load data'));
       console.error('Fetch error:', err);
     } finally {
       setIsLoading(false);
@@ -63,7 +78,7 @@ const HomePage = () => {
   /**
    * Handle form submission (create or update)
    */
-  const handleSubmit = async (expenseData) => {
+  const handleSubmit = async (expenseData: ExpenseInput): Promise<void> => {
     setIsSubmitting(true);
     try {
       if (editingExpense) {
@@ -74,8 +89,8 @@ const HomePage = () => {
       setFormOpen(false);
       setEditingExpense(null);
       fetchData();
-    } catch (err) {
-      setError(err.message || 'Failed to save expense');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to save expense'));
     } finally {
       setIsSubmitting(false);
     }
@@ -84,7 +99,7 @@ const HomePage = () => {
   /**
    * Handle edit expense
    */
-  const handleEdit = (expense) => {
+  const handleEdit = (expense: Expense): void => {
     setEditingExpense(expense);
     setFormOpen(true);
   };
@@ -92,27 +107,46 @@ const HomePage = () => {
   /**
    * Handle delete expense
    */
-  const handleDelete = async (id) => {
+  const handleDelete = async (id: string): Promise<void> => {
     if (!window.confirm('Are you sure you want to delete this expense?')) return;
     try {
       await expenseService.delete(id);
       fetchData();
-    } catch (err) {
-      setError(err.message || 'Failed to delete expense');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to delete expense'));
+    }
+  };
+
+  const handleBudgetSave = async (category: Category, monthlyLimit: number): Promise<void> => {
+    try {
+      await budgetService.save(category, monthlyLimit);
+      await fetchData();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to save monthly budget'));
+    }
+  };
+
+  const handleBudgetDelete = async (category: Category): Promise<void> => {
+    try {
+      await budgetService.remove(category);
+      await fetchData();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to remove monthly budget'));
     }
   };
 
   /**
    * Handle filter changes
    */
-  const handleFiltersChange = (newFilters) => {
+  const handleFiltersChange = (newFilters: ExpenseFilters): void => {
     setFilters(newFilters);
   };
 
   /**
    * Handle sort changes
    */
-  const handleSortChange = ({ sortBy: newSortBy, sortOrder: newSortOrder }) => {
+  const handleSortChange = (changes: Partial<{ sortBy: ExpenseSortField; sortOrder: SortOrder }>): void => {
+    const { sortBy: newSortBy, sortOrder: newSortOrder } = changes;
     if (newSortBy !== undefined) setSortBy(newSortBy);
     if (newSortOrder !== undefined) setSortOrder(newSortOrder);
   };
@@ -226,6 +260,12 @@ const HomePage = () => {
         <BudgetChart
           monthlyData={stats?.monthlyTotals || []}
           categoryData={categories}
+        />
+
+        <BudgetAlerts
+          budgets={budgets}
+          onSave={handleBudgetSave}
+          onDelete={handleBudgetDelete}
         />
 
         {/* Category Summary + Expense List */}

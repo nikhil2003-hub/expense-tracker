@@ -8,6 +8,7 @@ const cors = require('cors');
 const { connectDB } = require('./config/db');
 const { errorHandler } = require('./middleware/errorHandler');
 const expenseRoutes = require('./routes/expenseRoutes');
+const budgetRoutes = require('./routes/budgetRoutes');
 
 const app = express();
 
@@ -78,6 +79,7 @@ app.get('/api/health', (req, res) => {
  * API Routes
  */
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/budgets', budgetRoutes);
 
 /**
  * 404 Handler for undefined routes

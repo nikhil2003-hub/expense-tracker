@@ -32,7 +32,7 @@ docker-compose logs -f
 # Access application at http://localhost:3000
 ```
 
-## 📁 Complete File Tree (27 Files)
+## 📁 Repository Structure
 
 ```
 expense-tracker/
@@ -57,25 +57,29 @@ expense-tracker/
 │   │   └── index.html                # 10. HTML template
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── BudgetChart.jsx       # 11. Bar + Doughnut charts
-│   │   │   ├── CategorySummary.jsx   # 12. Category progress bars
-│   │   │   ├── ExpenseForm.jsx       # 13. Add/Edit modal form
-│   │   │   ├── ExpenseItem.jsx       # 14. Expense card
-│   │   │   └── ExpenseList.jsx       # 15. Sortable/filterable list
+│   │   │   ├── BudgetAlerts.tsx
+│   │   │   ├── BudgetChart.tsx       # Bar + Doughnut charts
+│   │   │   ├── CategorySummary.tsx   # Category progress bars
+│   │   │   ├── ExpenseForm.tsx       # Add/Edit modal form
+│   │   │   ├── ExpenseItem.tsx       # Expense card
+│   │   │   └── ExpenseList.tsx       # Sortable/filterable list
 │   │   ├── pages/
-│   │   │   ├── HomePage.jsx          # 16. Dashboard page
-│   │   │   └── StatsPage.jsx         # 17. Analytics page
+│   │   │   ├── HomePage.tsx          # Dashboard page
+│   │   │   └── StatsPage.tsx         # Analytics page
 │   │   ├── services/
-│   │   │   └── expenseService.js     # 18. Axios API layer
+│   │   │   ├── budgetService.ts
+│   │   │   └── expenseService.ts     # Typed Axios API layer
 │   │   ├── utils/
-│   │   │   └── constants.js          # 19. Categories, config
-│   │   ├── App.js                    # 20. Router configuration
-│   │   ├── index.js                  # 21. React entry point
-│   │   └── styles.css                # 22. Custom CSS & animations
-│   ├── package.json                  # 23. Frontend dependencies
-│   ├── .env.example                  # 24. Frontend env template
-│   ├── Dockerfile                    # 25. Frontend Docker image
-│   └── nginx.conf                    # 26. Nginx configuration
+│   │   │   └── constants.ts          # Categories and config
+│   │   ├── App.tsx                   # Router configuration
+│   │   ├── index.tsx                 # React entry point
+│   │   ├── types.ts                  # Shared domain interfaces
+│   │   └── styles.css                # Custom CSS & animations
+│   ├── tsconfig.json
+│   ├── package.json                  # Frontend dependencies
+│   ├── .env.example                  # Frontend env template
+│   ├── Dockerfile                    # Frontend Docker image
+│   └── nginx.conf                    # Nginx configuration
 ├── docker-compose.yml                # 27. Multi-container docker setup
 ├── README.md                         # 28. Comprehensive documentation
 ├── PROJECT_SUMMARY.md                # 29. Quick start guide (this file)

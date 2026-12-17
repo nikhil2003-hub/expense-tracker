@@ -1,12 +1,7 @@
 /**
- * Application Constants
- * Centralized configuration for categories, payment methods, and other static data
+ * Application constants
  */
 
-/**
- * Expense categories with associated colors for charts
- * @type {Array<{value: string, label: string, color: string}>}
- */
 export const CATEGORIES = [
   { value: 'Food', label: 'Food', color: '#ef4444' },
   { value: 'Transport', label: 'Transport', color: '#f97316' },
@@ -16,108 +11,73 @@ export const CATEGORIES = [
   { value: 'Healthcare', label: 'Healthcare', color: '#3b82f6' },
   { value: 'Shopping', label: 'Shopping', color: '#8b5cf6' },
   { value: 'Other', label: 'Other', color: '#6b7280' },
-];
+] as const;
 
-/**
- * Payment method options
- * @type {Array<{value: string, label: string}>}
- */
+export type Category = (typeof CATEGORIES)[number]['value'];
+
 export const PAYMENT_METHODS = [
   { value: 'Cash', label: 'Cash' },
   { value: 'Credit Card', label: 'Credit Card' },
   { value: 'Debit Card', label: 'Debit Card' },
   { value: 'Bank Transfer', label: 'Bank Transfer' },
   { value: 'Other', label: 'Other' },
-];
+] as const;
 
-/**
- * Recurring frequency options
- * @type {Array<{value: string, label: string}>}
- */
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]['value'];
+
 export const RECURRING_FREQUENCIES = [
   { value: 'Weekly', label: 'Weekly' },
   { value: 'Monthly', label: 'Monthly' },
   { value: 'Yearly', label: 'Yearly' },
-];
+] as const;
 
-/**
- * Sort options for expense list
- * @type {Array<{value: string, label: string}>}
- */
+export type RecurringFrequency = (typeof RECURRING_FREQUENCIES)[number]['value'];
+
 export const SORT_OPTIONS = [
   { value: 'date', label: 'Date' },
   { value: 'amount', label: 'Amount' },
   { value: 'title', label: 'Title' },
   { value: 'category', label: 'Category' },
-];
+] as const;
 
-/**
- * Sort order options
- * @type {Array<{value: string, label: string}>}
- */
 export const SORT_ORDERS = [
   { value: 'desc', label: 'Descending' },
   { value: 'asc', label: 'Ascending' },
-];
+] as const;
 
-/**
- * Category color map for quick lookup
- * @type {Object<string, string>}
- */
-export const CATEGORY_COLORS = CATEGORIES.reduce((acc, cat) => {
-  acc[cat.value] = cat.color;
-  return acc;
-}, {});
+export const CATEGORY_COLORS: Partial<Record<Category, string>> = Object.fromEntries(
+  CATEGORIES.map(category => [category.value, category.color])
+);
 
-/**
- * Date format patterns
- * @type {Object<string, string>}
- */
 export const DATE_FORMATS = {
   DISPLAY: 'MMM d, yyyy',
   INPUT: 'yyyy-MM-dd',
   MONTH_YEAR: 'MMM yyyy',
   FULL: 'PPPP',
-};
+} as const;
 
-/**
- * Currency configuration
- * @type {Object<string, string>}
- */
 export const CURRENCY = {
   CODE: 'USD',
   LOCALE: 'en-US',
   MIN_AMOUNT: 0.01,
-};
+} as const;
 
-/**
- * Validation limits
- * @type {Object<string, number>}
- */
 export const VALIDATION_LIMITS = {
   TITLE_MAX_LENGTH: 100,
   NOTES_MAX_LENGTH: 500,
   AMOUNT_MIN: 0.01,
-};
+} as const;
 
-/**
- * Chart configuration defaults
- * @type {Object}
- */
 export const CHART_DEFAULTS = {
   RESPONSIVE: true,
   MAINTAIN_ASPECT_RATIO: false,
   ANIMATION_DURATION: 750,
   FONT_FAMILY: "'Inter', sans-serif",
-};
+} as const;
 
-/**
- * API endpoints
- * @type {Object<string, string>}
- */
 export const API_ENDPOINTS = {
   EXPENSES: '/expenses',
   STATS: '/expenses/stats',
   CATEGORIES: '/expenses/categories',
   HEALTH: '/health',
-};
+} as const;

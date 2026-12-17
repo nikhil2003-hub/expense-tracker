@@ -2,33 +2,47 @@
  * StatsPage Component
  * Detailed analytics page with category breakdown table and charts
  */
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, TrendingUp, Calendar, CreditCard, Loader2, AlertCircle, ChevronDown, ChevronUp, Download, Filter } from 'lucide-react';
 import expenseService from '../services/expenseService';
 import BudgetChart from '../components/BudgetChart';
-import { format } from 'date-fns';
-import { CATEGORIES, SORT_OPTIONS, SORT_ORDERS } from '../utils/constants';
+import { CATEGORIES } from '../utils/constants';
+import type { CategorySpending, ExpenseFilters, ExpenseStats } from '../types';
+import { getErrorMessage } from '../types';
+
+type CategorySortKey = 'rank' | 'total' | 'count' | 'percentage';
+type CategorySortDirection = 'asc' | 'desc';
+
+interface CategorySortConfig {
+  key: CategorySortKey;
+  direction: CategorySortDirection;
+}
+
+interface CategoryTableRow extends CategorySpending {
+  percentage: number;
+  rank: number;
+}
 
 const StatsPage = () => {
   // State
-  const [stats, setStats] = useState(null);
-  const [categories, setCategories] = useState([]);
+  const [stats, setStats] = useState<ExpenseStats | null>(null);
+  const [categories, setCategories] = useState<CategorySpending[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [filters, setFilters] = useState({
+  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ExpenseFilters>({
     category: '',
     paymentMethod: '',
     startDate: '',
     endDate: '',
   });
-  const [sortConfig, setSortConfig] = useState({ key: 'total', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState<CategorySortConfig>({ key: 'total', direction: 'desc' });
   const [showFilters, setShowFilters] = useState(false);
 
   /**
    * Fetch statistics data
    */
-  const fetchStats = useCallback(async () => {
+  const fetchStats = useCallback(async (): Promise<void> => {
     try {
       setError(null);
       setIsLoading(true);
@@ -38,8 +52,8 @@ const StatsPage = () => {
       ]);
       setStats(statsData);
       setCategories(categoriesData);
-    } catch (err) {
-      setError(err.message || 'Failed to load statistics');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load statistics'));
       console.error('Fetch error:', err);
     } finally {
       setIsLoading(false);
@@ -54,7 +68,7 @@ const StatsPage = () => {
   /**
    * Handle filter changes
    */
-  const handleFilterChange = (key, value) => {
+  const handleFilterChange = (key: keyof ExpenseFilters, value: string): void => {
     const newFilters = { ...filters, [key]: value };
     setFilters(newFilters);
   };
@@ -66,8 +80,8 @@ const StatsPage = () => {
   /**
    * Handle table sorting
    */
-  const handleSort = (key) => {
-    let direction = 'asc';
+  const handleSort = (key: CategorySortKey): void => {
+    let direction: CategorySortDirection = 'asc';
     if (sortConfig.key === key && sortConfig.direction === 'asc') {
       direction = 'desc';
     }
@@ -79,26 +93,33 @@ const StatsPage = () => {
    */
   const clearError = () => setError(null);
 
-  const hasActiveFilters = filters.category || filters.paymentMethod || filters.startDate || filters.endDate;
+  const hasActiveFilters = Boolean(filters.category || filters.paymentMethod || filters.startDate || filters.endDate);
+  const total = stats?.total || 0;
 
   // Sort category data
   const sortedCategories = useMemo(() => {
-    if (!categories || categories.length === 0) return [];
+    if (categories.length === 0) return [];
     return [...categories].sort((a, b) => {
-      const aVal = a[sortConfig.key];
-      const bVal = b[sortConfig.key];
+      const getValue = (category: CategorySpending): number => {
+        if (sortConfig.key === 'rank') return categories.indexOf(category) + 1;
+        if (sortConfig.key === 'percentage') {
+          return total > 0 ? (category.total / total) * 100 : 0;
+        }
+        return category[sortConfig.key];
+      };
+      const aVal = getValue(a);
+      const bVal = getValue(b);
       if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
       if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [categories, sortConfig]);
+  }, [categories, sortConfig, total]);
 
   // Format category data for table
-  const total = stats?.total || 0;
-  const tableData = useMemo(() => {
+  const tableData = useMemo<CategoryTableRow[]>(() => {
     return sortedCategories.map((cat, index) => ({
       ...cat,
-      percentage: total > 0 ? ((cat.total / total) * 100).toFixed(1) : 0,
+      percentage: total > 0 ? (cat.total / total) * 100 : 0,
       rank: index + 1,
     }));
   }, [sortedCategories, total]);
@@ -325,7 +346,11 @@ const StatsPage = () => {
                           scope="col"
                           className={`px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider ${col.width}`}
                           style={{ cursor: col.key !== 'category' ? 'pointer' : 'default' }}
-                          onClick={() => col.key !== 'category' && handleSort(col.key)}
+                          onClick={() => {
+                            if (col.key === 'rank' || col.key === 'total' || col.key === 'count' || col.key === 'percentage') {
+                              handleSort(col.key);
+                            }
+                          }}
                         >
                           <div className="flex items-center gap-1">
                             <span>{col.label}</span>
@@ -347,7 +372,7 @@ const StatsPage = () => {
                         </td>
                       </tr>
                     ) : (
-                      tableData.map((cat, index) => {
+                      tableData.map(cat => {
                         const categoryInfo = CATEGORIES.find(c => c.value === cat._id);
                         const color = categoryInfo?.color || '#6b7280';
                         return (
@@ -369,12 +394,12 @@ const StatsPage = () => {
                                   <div
                                     className="h-full rounded-full transition-all duration-700"
                                     style={{
-                                      width: `${Math.min(parseFloat(cat.percentage), 100)}%`,
+                                      width: `${Math.min(cat.percentage, 100)}%`,
                                       backgroundColor: color,
                                     }}
                                   />
                                 </div>
-                                <span className="text-sm font-medium text-gray-700 w-16 text-right">{cat.percentage}%</span>
+                                <span className="text-sm font-medium text-gray-700 w-16 text-right">{cat.percentage.toFixed(1)}%</span>
                               </div>
                             </td>
                           </tr>
@@ -405,7 +430,7 @@ const StatsPage = () => {
                   <table className="w-full" role="table">
                     <thead className="bg-gray-50">
                       <tr>
-                        {['Month', 'Total Spending', 'Entries', 'Average per Entry'].map((header, i) => (
+                        {['Month', 'Total Spending', 'Entries', 'Average per Entry'].map(header => (
                           <th key={header} scope="col" className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
                             {header}
                           </th>

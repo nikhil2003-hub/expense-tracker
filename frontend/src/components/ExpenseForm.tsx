@@ -2,12 +2,65 @@
  * ExpenseForm Component
  * Modal form for creating and editing expenses with validation
  */
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import type { ChangeEvent, FocusEvent, FormEvent } from 'react';
 import { X, Save, Loader2 } from 'lucide-react';
 import { CATEGORIES, PAYMENT_METHODS, RECURRING_FREQUENCIES, VALIDATION_LIMITS } from '../utils/constants';
+import type { Category, PaymentMethod, RecurringFrequency } from '../utils/constants';
+import type { Expense, ExpenseInput } from '../types';
 
-const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
-  const [formData, setFormData] = useState({
+interface ExpenseFormData {
+  title: string;
+  amount: string;
+  category: Category;
+  date: string;
+  paymentMethod: PaymentMethod;
+  recurring: boolean;
+  recurringFrequency: RecurringFrequency;
+  notes: string;
+}
+
+type ExpenseFormField = keyof ExpenseFormData;
+type ExpenseFormErrors = Partial<Record<ExpenseFormField, string>>;
+type ExpenseFormTouched = Partial<Record<ExpenseFormField, boolean>>;
+const EXPENSE_FORM_FIELDS: ExpenseFormField[] = [
+  'title',
+  'amount',
+  'category',
+  'date',
+  'paymentMethod',
+  'recurring',
+  'recurringFrequency',
+  'notes',
+];
+
+const getExpenseFormField = (name: string): ExpenseFormField => {
+  const field = EXPENSE_FORM_FIELDS.find(formField => formField === name);
+  if (!field) throw new Error(`Unsupported expense form field: ${name}`);
+  return field;
+};
+
+interface ExpenseFormProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (data: ExpenseInput) => void;
+  initialData: Expense | null;
+  isLoading: boolean;
+}
+
+const createEmptyForm = (): ExpenseFormData => ({
+  title: '',
+  amount: '',
+  category: 'Food',
+  date: new Date().toISOString().split('T')[0],
+  paymentMethod: 'Cash',
+  recurring: false,
+  recurringFrequency: 'Monthly',
+  notes: '',
+});
+
+const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }: ExpenseFormProps) => {
+  const [formData, setFormData] = useState<ExpenseFormData>({
     title: '',
     amount: '',
     category: 'Food',
@@ -18,8 +71,8 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
     notes: '',
   });
 
-  const [errors, setErrors] = useState({});
-  const [touched, setTouched] = useState({});
+  const [errors, setErrors] = useState<ExpenseFormErrors>({});
+  const [touched, setTouched] = useState<ExpenseFormTouched>({});
 
   // Reset form when modal opens/closes or initialData changes
   useEffect(() => {
@@ -36,16 +89,7 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
           notes: initialData.notes || '',
         });
       } else {
-        setFormData({
-          title: '',
-          amount: '',
-          category: 'Food',
-          date: new Date().toISOString().split('T')[0],
-          paymentMethod: 'Cash',
-          recurring: false,
-          recurringFrequency: 'Monthly',
-          notes: '',
-        });
+        setFormData(createEmptyForm());
       }
       setErrors({});
       setTouched({});
@@ -58,13 +102,14 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
    * @param {string} value - Field value
    * @returns {string|null} Error message or null if valid
    */
-  const validateField = (name, value) => {
+  const validateField = (name: ExpenseFormField, value: string | boolean): string | null => {
     switch (name) {
       case 'title':
-        if (!value.trim()) return 'Title is required';
+        if (typeof value !== 'string' || !value.trim()) return 'Title is required';
         if (value.length > VALIDATION_LIMITS.TITLE_MAX_LENGTH) return `Title must be ${VALIDATION_LIMITS.TITLE_MAX_LENGTH} characters or less`;
         return null;
       case 'amount':
+        if (typeof value !== 'string') return 'Amount is required';
         const numValue = parseFloat(value);
         if (!value) return 'Amount is required';
         if (isNaN(numValue) || numValue < VALIDATION_LIMITS.AMOUNT_MIN) return `Amount must be at least ${VALIDATION_LIMITS.AMOUNT_MIN}`;
@@ -73,14 +118,17 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
         if (!value) return 'Category is required';
         return null;
       case 'date':
+        if (typeof value !== 'string') return 'Date is required';
         if (!value) return 'Date is required';
         const selectedDate = new Date(value);
         if (isNaN(selectedDate.getTime())) return 'Invalid date';
         return null;
       case 'notes':
+        if (typeof value !== 'string') return null;
         if (value.length > VALIDATION_LIMITS.NOTES_MAX_LENGTH) return `Notes must be ${VALIDATION_LIMITS.NOTES_MAX_LENGTH} characters or less`;
         return null;
       case 'recurringFrequency':
+        if (typeof value !== 'string') return null;
         if (formData.recurring && !value) return 'Frequency is required for recurring expenses';
         return null;
       default:
@@ -92,16 +140,19 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
    * Handle input change
    * @param {Event} e - Change event
    */
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    const newValue = type === 'checkbox' ? checked : value;
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.currentTarget;
+    const field = getExpenseFormField(name);
+    const newValue = e.currentTarget instanceof HTMLInputElement && e.currentTarget.type === 'checkbox'
+      ? e.currentTarget.checked
+      : value;
 
-    setFormData(prev => ({ ...prev, [name]: newValue }));
+    setFormData(prev => ({ ...prev, [field]: newValue }));
 
     // Validate on change if field has been touched
-    if (touched[name]) {
-      const error = validateField(name, newValue);
-      setErrors(prev => ({ ...prev, [name]: error }));
+    if (touched[field]) {
+      const error = validateField(field, newValue);
+      setErrors(prev => ({ ...prev, [field]: error || undefined }));
     }
   };
 
@@ -109,11 +160,12 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
    * Handle field blur (mark as touched and validate)
    * @param {Event} e - Blur event
    */
-  const handleBlur = (e) => {
-    const { name, value } = e.target;
-    setTouched(prev => ({ ...prev, [name]: true }));
-    const error = validateField(name, value);
-    setErrors(prev => ({ ...prev, [name]: error }));
+  const handleBlur = (e: FocusEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.currentTarget;
+    const field = getExpenseFormField(name);
+    setTouched(prev => ({ ...prev, [field]: true }));
+    const error = validateField(field, value);
+    setErrors(prev => ({ ...prev, [field]: error || undefined }));
   };
 
   /**
@@ -121,10 +173,10 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
    * @returns {boolean} True if all fields are valid
    */
   const validateAll = () => {
-    const newErrors = {};
+    const newErrors: ExpenseFormErrors = {};
     let isValid = true;
 
-    Object.keys(formData).forEach(key => {
+    EXPENSE_FORM_FIELDS.forEach(key => {
       const error = validateField(key, formData[key]);
       if (error) {
         newErrors[key] = error;
@@ -133,7 +185,16 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
     });
 
     setErrors(newErrors);
-    setTouched(Object.keys(formData).reduce((acc, key) => ({ ...acc, [key]: true }), {}));
+    setTouched({
+      title: true,
+      amount: true,
+      category: true,
+      date: true,
+      paymentMethod: true,
+      recurring: true,
+      recurringFrequency: true,
+      notes: true,
+    });
     return isValid;
   };
 
@@ -141,18 +202,19 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, initialData, isLoading }) => {
    * Handle form submission
    * @param {Event} e - Submit event
    */
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (validateAll()) {
-      const submitData = {
-        ...formData,
+      const submitData: ExpenseInput = {
+        title: formData.title,
         amount: parseFloat(formData.amount),
+        category: formData.category,
+        date: formData.date,
+        paymentMethod: formData.paymentMethod,
         recurring: formData.recurring,
+        recurringFrequency: formData.recurring ? formData.recurringFrequency : undefined,
+        notes: formData.notes,
       };
-      // Remove recurringFrequency if not recurring
-      if (!submitData.recurring) {
-        delete submitData.recurringFrequency;
-      }
       onSubmit(submitData);
     }
   };
