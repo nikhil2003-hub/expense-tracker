@@ -1,25 +1,27 @@
-/**
- * CategorySummary Component
- * Displays progress bars for each category showing spending breakdown
- */
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { CATEGORIES } from '../utils/constants';
+import type { CategorySpending } from '../types';
 
-const CategorySummary = ({ data, total }) => {
+interface CategorySummaryProps {
+  data: CategorySpending[];
+  total: number;
+}
+
+const CategorySummary = ({ data, total }: CategorySummaryProps) => {
   const categoryData = useMemo(() => {
-    if (!data || data.length === 0 || !total) {
-      return CATEGORIES.map(cat => ({
-        ...cat,
+    if (data.length === 0 || !total) {
+      return CATEGORIES.map(category => ({
+        ...category,
         total: 0,
         count: 0,
         percentage: 0,
       }));
     }
 
-    return CATEGORIES.map(cat => {
-      const found = data.find(d => d._id === cat.value);
+    return CATEGORIES.map(category => {
+      const found = data.find(item => item._id === category.value);
       return {
-        ...cat,
+        ...category,
         total: found?.total || 0,
         count: found?.count || 0,
         percentage: total > 0 ? ((found?.total || 0) / total) * 100 : 0,
@@ -27,12 +29,9 @@ const CategorySummary = ({ data, total }) => {
     });
   }, [data, total]);
 
-  // Sort by total spending (highest first)
   const sortedCategories = [...categoryData].sort((a, b) => b.total - a.total);
-
-  // Only show categories with spending > 0, or all if total is 0
   const displayCategories = total > 0
-    ? sortedCategories.filter(cat => cat.total > 0)
+    ? sortedCategories.filter(category => category.total > 0)
     : sortedCategories;
 
   if (total === 0) {
@@ -42,7 +41,7 @@ const CategorySummary = ({ data, total }) => {
         <div className="text-center py-8">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
             <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 7v12a2 2 0 01-2 2z" />
             </svg>
           </div>
           <p className="text-gray-500">No spending data yet</p>
@@ -60,33 +59,32 @@ const CategorySummary = ({ data, total }) => {
       </div>
 
       <div className="space-y-4">
-        {displayCategories.map((cat, index) => (
-          <div key={cat.value} className="group">
+        {displayCategories.map(category => (
+          <div key={category.value} className="group">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-3">
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: `${cat.color}15` }}
+                  style={{ backgroundColor: `${category.color}15` }}
                 >
-                  <div className="w-5 h-5 rounded-lg" style={{ backgroundColor: cat.color }} />
+                  <div className="w-5 h-5 rounded-lg" style={{ backgroundColor: category.color }} />
                 </div>
                 <div>
-                  <p className="font-medium text-gray-900">{cat.label}</p>
-                  <p className="text-xs text-gray-500">{cat.count} expense{cat.count !== 1 ? 's' : ''}</p>
+                  <p className="font-medium text-gray-900">{category.label}</p>
+                  <p className="text-xs text-gray-500">{category.count} expense{category.count !== 1 ? 's' : ''}</p>
                 </div>
               </div>
               <div className="text-right">
-                <p className="font-semibold text-gray-900">${cat.total.toFixed(2)}</p>
-                <p className="text-xs text-gray-500">{cat.percentage.toFixed(1)}%</p>
+                <p className="font-semibold text-gray-900">${category.total.toFixed(2)}</p>
+                <p className="text-xs text-gray-500">{category.percentage.toFixed(1)}%</p>
               </div>
             </div>
-            {/* Progress Bar */}
             <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-700 ease-out"
                 style={{
-                  width: `${Math.min(cat.percentage, 100)}%`,
-                  backgroundColor: cat.color,
+                  width: `${Math.min(category.percentage, 100)}%`,
+                  backgroundColor: category.color,
                 }}
               />
             </div>
@@ -103,13 +101,13 @@ const CategorySummary = ({ data, total }) => {
             </svg>
           </summary>
           <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
-            {sortedCategories.filter(cat => cat.total === 0).map(cat => (
-              <div key={cat.value} className="flex items-center justify-between text-gray-400">
+            {sortedCategories.filter(category => category.total === 0).map(category => (
+              <div key={category.value} className="flex items-center justify-between text-gray-400">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-gray-50">
-                    <div className="w-5 h-5 rounded-lg" style={{ backgroundColor: cat.color, opacity: 0.3 }} />
+                    <div className="w-5 h-5 rounded-lg" style={{ backgroundColor: category.color, opacity: 0.3 }} />
                   </div>
-                  <span className="text-sm">{cat.label}</span>
+                  <span className="text-sm">{category.label}</span>
                 </div>
                 <span className="text-sm">$0.00</span>
               </div>

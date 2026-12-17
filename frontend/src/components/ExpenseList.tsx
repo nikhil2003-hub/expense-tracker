@@ -2,14 +2,40 @@
  * ExpenseList Component
  * Displays a filterable, sortable list of expenses
  */
-import React, { useState, useMemo } from 'react';
-import { Filter, ChevronDown, ChevronUp, X, Calendar, Tag, DollarSign, ArrowUpDown, Loader2 } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { ChevronDown, ChevronUp, DollarSign, Filter, Loader2, X } from 'lucide-react';
 import ExpenseItem from './ExpenseItem';
 import { CATEGORIES, PAYMENT_METHODS, SORT_OPTIONS, SORT_ORDERS } from '../utils/constants';
+import type { Expense, ExpenseFilters, ExpenseSortField, SortOrder } from '../types';
 
-const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFiltersChange, sortBy, sortOrder, onSortChange }) => {
+const EXPENSES_PER_PAGE = 10;
+
+interface ExpenseListProps {
+  expenses: Expense[];
+  onEdit: (expense: Expense) => void;
+  onDelete: (id: string) => void;
+  isLoading: boolean;
+  filters: ExpenseFilters;
+  onFiltersChange: (filters: ExpenseFilters) => void;
+  sortBy: ExpenseSortField;
+  sortOrder: SortOrder;
+  onSortChange: (changes: Partial<{ sortBy: ExpenseSortField; sortOrder: SortOrder }>) => void;
+}
+
+const ExpenseList = ({
+  expenses,
+  onEdit,
+  onDelete,
+  isLoading,
+  filters,
+  onFiltersChange,
+  sortBy,
+  sortOrder,
+  onSortChange,
+}: ExpenseListProps) => {
   const [showFilters, setShowFilters] = useState(false);
   const [localFilters, setLocalFilters] = useState(filters);
+  const [page, setPage] = useState(1);
 
   // Apply filters and sorting
   const filteredAndSortedExpenses = useMemo(() => {
@@ -26,28 +52,27 @@ const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFilters
     }
 
     // Apply date range filter
-    if (localFilters.startDate) {
-      result = result.filter(e => new Date(e.date) >= new Date(localFilters.startDate));
+    const startDate = localFilters.startDate;
+    if (startDate) {
+      result = result.filter(e => new Date(e.date) >= new Date(startDate));
     }
-    if (localFilters.endDate) {
-      result = result.filter(e => new Date(e.date) <= new Date(localFilters.endDate));
+    const endDate = localFilters.endDate;
+    if (endDate) {
+      result = result.filter(e => new Date(e.date) <= new Date(endDate));
     }
 
     // Apply sorting
     result.sort((a, b) => {
-      let aVal = a[sortBy];
-      let bVal = b[sortBy];
-
-      if (sortBy === 'date') {
-        aVal = new Date(aVal).getTime();
-        bVal = new Date(bVal).getTime();
-      } else if (sortBy === 'amount') {
-        aVal = parseFloat(aVal);
-        bVal = parseFloat(bVal);
-      } else if (typeof aVal === 'string') {
-        aVal = aVal.toLowerCase();
-        bVal = bVal.toLowerCase();
-      }
+      const aVal = sortBy === 'date'
+        ? new Date(a.date).getTime()
+        : sortBy === 'amount'
+          ? a.amount
+          : a[sortBy].toLowerCase();
+      const bVal = sortBy === 'date'
+        ? new Date(b.date).getTime()
+        : sortBy === 'amount'
+          ? b.amount
+          : b[sortBy].toLowerCase();
 
       if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
       if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
@@ -57,17 +82,34 @@ const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFilters
     return result;
   }, [expenses, localFilters, sortBy, sortOrder]);
 
+  const pageCount = Math.ceil(filteredAndSortedExpenses.length / EXPENSES_PER_PAGE);
+  const currentPage = Math.min(page, Math.max(pageCount, 1));
+  const pageExpenses = filteredAndSortedExpenses.slice(
+    (currentPage - 1) * EXPENSES_PER_PAGE,
+    currentPage * EXPENSES_PER_PAGE
+  );
+  const firstVisibleExpense = filteredAndSortedExpenses.length === 0
+    ? 0
+    : (currentPage - 1) * EXPENSES_PER_PAGE + 1;
+  const lastVisibleExpense = Math.min(currentPage * EXPENSES_PER_PAGE, filteredAndSortedExpenses.length);
+
+  useEffect(() => {
+    setPage(currentPage);
+  }, [currentPage]);
+
   const hasActiveFilters = localFilters.category || localFilters.paymentMethod || localFilters.startDate || localFilters.endDate;
 
-  const handleFilterChange = (key, value) => {
+  const handleFilterChange = (key: keyof ExpenseFilters, value: string) => {
     const newFilters = { ...localFilters, [key]: value };
     setLocalFilters(newFilters);
+    setPage(1);
     onFiltersChange(newFilters);
   };
 
   const clearFilters = () => {
-    const cleared = { category: '', paymentMethod: '', startDate: '', endDate: '' };
+    const cleared: ExpenseFilters = { category: '', paymentMethod: '', startDate: '', endDate: '' };
     setLocalFilters(cleared);
+    setPage(1);
     onFiltersChange(cleared);
   };
 
@@ -115,7 +157,13 @@ const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFilters
             <select
               id="sortBy"
               value={sortBy}
-              onChange={(e) => onSortChange({ sortBy: e.target.value })}
+              onChange={e => {
+                const nextSortBy = SORT_OPTIONS.find(option => option.value === e.target.value)?.value;
+                if (nextSortBy) {
+                  setPage(1);
+                  onSortChange({ sortBy: nextSortBy });
+                }
+              }}
               className="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-primary-200 focus:border-primary-500"
             >
               {SORT_OPTIONS.map(opt => (
@@ -124,7 +172,13 @@ const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFilters
             </select>
             <select
               value={sortOrder}
-              onChange={(e) => onSortChange({ sortOrder: e.target.value })}
+              onChange={e => {
+                const nextSortOrder = SORT_ORDERS.find(option => option.value === e.target.value)?.value;
+                if (nextSortOrder) {
+                  setPage(1);
+                  onSortChange({ sortOrder: nextSortOrder });
+                }
+              }}
               className="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-primary-200 focus:border-primary-500"
               aria-label="Sort order"
             >
@@ -212,7 +266,7 @@ const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFilters
             </p>
           </div>
         ) : (
-          filteredAndSortedExpenses.map(expense => (
+          pageExpenses.map(expense => (
             <ExpenseItem
               key={expense._id}
               expense={expense}
@@ -224,10 +278,33 @@ const ExpenseList = ({ expenses, onEdit, onDelete, isLoading, filters, onFilters
       </div>
 
       {/* Results Count */}
-      <div className="px-4 py-3 border-t border-gray-100 bg-gray-50">
-        <p className="text-sm text-gray-500">
-          Showing {filteredAndSortedExpenses.length} of {expenses.length} expense{expenses.length !== 1 ? 's' : ''}
+      <div className="flex flex-col gap-3 border-t border-gray-100 bg-gray-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-gray-500" aria-live="polite">
+          Showing {firstVisibleExpense}–{lastVisibleExpense} of {filteredAndSortedExpenses.length} expenses
         </p>
+        {pageCount > 1 && (
+          <nav className="flex items-center justify-between gap-3" aria-label="Expense list pagination">
+            <button
+              type="button"
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span className="text-sm text-gray-600" aria-current="page">
+              Page {currentPage} of {pageCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage === pageCount}
+              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </nav>
+        )}
       </div>
     </div>
   );
